@@ -1,0 +1,75 @@
+# ServiceHub V2 - Render Blueprint
+# Como usar:
+# 1) Suba este repositório no GitHub.
+# 2) No Render: New + > Blueprint.
+# 3) Selecione o repositório.
+# 4) O Render criará o PostgreSQL, as 3 APIs e o frontend.
+
+services:
+  - type: web
+    name: servicehub-auth-v2
+    runtime: docker
+    dockerfilePath: ./auth-service/Dockerfile
+    dockerContext: ./auth-service
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: servicehub-v2-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PYTHONPATH
+        value: /app
+
+  - type: web
+    name: servicehub-notification-v2
+    runtime: docker
+    dockerfilePath: ./notification-service/Dockerfile
+    dockerContext: ./notification-service
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: servicehub-v2-db
+          property: connectionString
+      - key: PYTHONPATH
+        value: /app
+
+  - type: web
+    name: servicehub-request-v2
+    runtime: docker
+    dockerfilePath: ./request-service/Dockerfile
+    dockerContext: ./request-service
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: servicehub-v2-db
+          property: connectionString
+      - key: NOTIFICATION_SERVICE_URL
+        value: https://servicehub-notification-v2.onrender.com
+      - key: PYTHONPATH
+        value: /app
+
+  - type: web
+    name: servicehub-frontend-v2
+    runtime: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: ./frontend/dist
+    envVars:
+      - key: VITE_AUTH_API_URL
+        value: https://servicehub-auth-v2.onrender.com
+      - key: VITE_REQUEST_API_URL
+        value: https://servicehub-request-v2.onrender.com
+      - key: VITE_NOTIFICATION_API_URL
+        value: https://servicehub-notification-v2.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: servicehub-v2-db
+    databaseName: servicehub
+    user: servicehub

@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: servicehub
+      POSTGRES_PASSWORD: servicehub
+      POSTGRES_DB: servicehub
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U servicehub -d servicehub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      DATABASE_URL: postgresql://servicehub:servicehub@postgres:5432/servicehub
+      PYTHONPATH: /app
+      JWT_SECRET: servicehub-secret
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  request-service:
+    build: ./request-service
+    environment:
+      DATABASE_URL: postgresql://servicehub:servicehub@postgres:5432/servicehub
+      NOTIFICATION_SERVICE_URL: http://notification-service:8001
+      PYTHONPATH: /app
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      notification-service:
+        condition: service_started
+
+  notification-service:
+    build: ./notification-service
+    environment:
+      DATABASE_URL: postgresql://servicehub:servicehub@postgres:5432/servicehub
+      PYTHONPATH: /app
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_REQUEST_API_URL: http://localhost:8000
+      VITE_NOTIFICATION_API_URL: http://localhost:8001
+      VITE_AUTH_API_URL: http://localhost:8002
+    ports:
+      - "5173:5173"
+    depends_on:
+      - auth-service
+      - request-service
+      - notification-service
+
+volumes:
+  postgres_data:

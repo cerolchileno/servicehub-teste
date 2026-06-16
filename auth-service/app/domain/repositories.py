@@ -1,0 +1,9 @@
+from abc import ABC, abstractmethod
+
+class UserRepository(ABC):
+    @abstractmethod
+    def save(self, user): ...
+    @abstractmethod
+    def find_by_email(self, email: str): ...
+    @abstractmethod
+    def find_by_id(self, user_id: str): ...
